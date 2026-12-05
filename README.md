@@ -1,37 +1,114 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# OrbitGuard
+
+**Real-time orbital debris tracking, conjunction screening, and AI-assisted collision risk intelligence.**
+
+OrbitGuard is a full-stack space situational awareness (SSA) platform built with **Next.js 16**, **Three.js**, **satellite.js**, **Drizzle ORM / PostgreSQL**, and **Ollama**. It ingests live Two-Line Element (TLE) orbital catalogs from Space-Track, propagates object trajectories with SGP4, screens for close-approach conjunctions, scores debris risk, and generates AI-powered debris briefings and active debris removal (ADR) mission plans.
+
+---
+
+## Key Features
+
+- **3D Orbital Visualization (`/orbital-map`)** — Interactive Three.js globe (`OrbitalScene.tsx`) rendering Earth-centered inertial (ECI) orbital positions and risk-coded debris legends.
+- **SGP4 Propagation & Conjunction Screening** — Propagates TLE records via `satellite.js` (`lib/orbital/propagator.ts`) and screens catalog pairs over a 24-hour lookahead window for close approaches (`ALERT` ≤ 0.2 km, `WATCH` ≤ 1 km, `WARNING` ≤ 5 km).
+- **Composite Risk Engine (`/risk-analysis`)** — Scores tracked objects from `0–100` (`lib/orbital/risk-engine.ts`) based on orbital altitude regime (`LEO`, `MEO`, `GEO`, `HEO`), radar cross-section (`RCS_SIZE`), object type (`DEBRIS`, `ROCKET BODY`, `PAYLOAD`), and orbital inclination.
+- **AI Risk Briefings & Mission Simulator (`/missions`)** — Integrates Ollama (`gemma3:27b`) to generate technical debris risk assessments (`/api/ai/analyze`) and `CAPTURE` / `DEORBIT` / `NUDGE` mission simulations (`/api/ai/simulate`).
+- **Space-Track TLE Sync & Cron Pipeline** — Fetches active catalog records from Space-Track (`lib/space-track/client.ts`), batch-upserts into PostgreSQL (`debris_objects`), and logs sync telemetry (`sync_logs`).
+- **Ground Station Mapping (`/infrastructure`)** — Interactive Leaflet map (`GroundStationMap.tsx`) for ground infrastructure visibility alongside dashboard views (`/dashboard`, `/debris`, `/settings`).
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+| --- | --- |
+| **Framework** | Next.js 16 (App Router), React 19, TypeScript 5 |
+| **Styling & UI** | Tailwind CSS v4, Lucide Icons |
+| **3D & Mapping** | Three.js, Leaflet, `react-leaflet` |
+| **Orbital Math** | `satellite.js` (SGP4/SDP4 TLE propagation) |
+| **Database** | PostgreSQL, Drizzle ORM, `postgres`, Supabase |
+| **AI** | Ollama Cloud (`gemma3:27b`), Zod validation |
+| **Testing & CI** | Vitest (parallel thread pool + V8 coverage), GitHub Actions |
+
+---
+
+## Project Structure
+
+```text
+├── app/
+│   ├── (dashboard)/          # Dashboard pages (overview, orbital-map, debris, risk-analysis, missions, infrastructure, settings)
+│   └── api/                  # Route handlers (ai, conjunctions, cron, debris, risk, tle)
+├── components/
+│   ├── ui/                   # Reusable UI, sidebar, ground station map, hardware panel
+│   └── visualization/        # Three.js 3D orbital scene & risk legend
+├── lib/
+│   ├── db/                   # Drizzle schema, lazy DB proxy, migrations, query helpers
+│   ├── ollama/               # Ollama chat client & prompt builders
+│   ├── orbital/              # SGP4 propagator, conjunction screener, risk-scoring engine
+│   ├── space-track/          # Space-Track session auth & TLE catalog client
+│   ├── constants.ts          # Orbital thresholds, Earth radius, model & sync constants
+│   └── utils.ts              # Formatting & class-name helpers
+├── tests/                    # Parallel Vitest unit & API route test suites
+└── .github/workflows/ci.yml  # Parallel CI jobs (lint, typecheck, test, build)
+```
+
+---
 
 ## Getting Started
 
-First, run the development server:
+### 1. Install Dependencies
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Configure Environment Variables
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Create a `.env.local` file in the project root:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```env
+DATABASE_URL=postgresql://user:password@host:5432/orbitguard
+SPACE_TRACK_USERNAME=your_spacetrack_email
+SPACE_TRACK_PASSWORD=your_spacetrack_password
+OLLAMA_API_KEY=your_ollama_api_key
+OLLAMA_BASE_URL=https://ollama.com
+CRON_SECRET=your_cron_secret
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+```
 
-## Learn More
+### 3. Run Database Migrations & Dev Server
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npx drizzle-kit push
+npm run dev
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Open [http://localhost:3000](http://localhost:3000) (redirects to `/dashboard`).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## Scripts & CI
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the Next.js development server |
+| `npm run build` | Build the production Next.js bundle |
+| `npm run lint` | Run ESLint across the repository |
+| `npm run typecheck` | Run TypeScript type checking (`tsc --noEmit`) |
+| `npm test` | Run Vitest suites in parallel |
+| `npm run test:coverage` | Run Vitest suites in parallel with V8 coverage |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-# orbitGuard
+GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs **Lint**, **Typecheck**, **Test (Parallel)**, and **Build** as concurrent jobs on pushes and pull requests to `main`.
+
+---
+
+## API Overview
+
+- `GET /api/debris` — Query tracked debris objects with optional `risk` and `limit` filters
+- `POST /api/tle/sync` — Pull latest TLE catalog from Space-Track and upsert to PostgreSQL
+- `GET /api/cron/tle-sync` — Bearer-authenticated cron trigger (`CRON_SECRET`) for TLE sync
+- `POST /api/risk` — Recompute composite risk scores for all cataloged objects
+- `GET /api/risk/top` — Fetch top 10 highest-risk orbital objects
+- `GET /api/conjunctions` — List active unresolved future conjunction events
+- `POST /api/conjunctions/analyze` — Screen top 100 risky objects for 24h close approaches
+- `POST /api/ai/analyze` — Generate an Ollama AI risk briefing for a debris object
+- `POST /api/ai/simulate` — Simulate and persist an AI-assisted debris removal mission

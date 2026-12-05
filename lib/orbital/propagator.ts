@@ -17,7 +17,14 @@ export function propagateSat(
 ): OrbitalPosition | null {
   const result = satellite.propagate(satrec, date)
 
-  if (!result || !result.position || typeof result.position === "boolean") return null
+  if (
+    !result ||
+    !result.position ||
+    typeof result.position === "boolean" ||
+    !Number.isFinite(result.position.x) ||
+    !Number.isFinite(result.position.y) ||
+    !Number.isFinite(result.position.z)
+  ) return null
 
   const pos = result.position as satellite.EciVec3<number>
 
