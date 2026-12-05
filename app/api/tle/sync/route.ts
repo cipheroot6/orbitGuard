@@ -16,7 +16,7 @@ export async function POST() {
       internationalDesignator: r.OBJECT_ID || null,
       tleLine1: r.TLE_LINE1,
       tleLine2: r.TLE_LINE2,
-      objectType: r.OBJECT_TYPE as any,
+      objectType: r.OBJECT_TYPE,
       country: r.COUNTRY_CODE || null,
       launchDate: r.LAUNCH_DATE ? new Date(r.LAUNCH_DATE).toISOString().split('T')[0] : null,
       decayDate: r.DECAY_DATE ? new Date(r.DECAY_DATE).toISOString().split('T')[0] : null,
@@ -24,7 +24,7 @@ export async function POST() {
       inclinationDeg: r.INCLINATION ?? null,
       apogeeKm: r.APOGEE ?? null,
       perigeeKm: r.PERIGEE ?? null,
-      rcsSize: (r.RCS_SIZE as any) ?? null,
+      rcsSize: r.RCS_SIZE ?? null,
       lastUpdated: new Date(),
     }))
 

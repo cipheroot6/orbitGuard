@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic"
 import { db } from "@/lib/db"
 import { debrisObjects, riskAssessments } from "@/lib/db/schema"
 import { eq, desc, inArray } from "drizzle-orm"
+import type { RiskLevel } from "@/types"
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
       .$dynamic()
 
     if (riskFilter) {
-      const levels = riskFilter.split(",") as any[]
+      const levels = riskFilter.split(",") as RiskLevel[]
       query = query.where(inArray(riskAssessments.riskLevel, levels))
     }
 

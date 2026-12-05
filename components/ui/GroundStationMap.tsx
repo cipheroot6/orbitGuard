@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useSyncExternalStore } from "react"
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
@@ -16,15 +16,17 @@ const customIcon = new L.Icon({
   shadowSize: [41, 41]
 });
 
+const emptySubscribe = () => () => {}
+
 export default function GroundStationMap() {
-  const [mounted, setMounted] = useState(false)
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  )
 
   // Bengaluru ISTRAC Coordinates
   const position: [number, number] = [13.0334, 77.5117]
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
 
   if (!mounted) return null
 

@@ -6,9 +6,16 @@ import { Card } from "@/components/ui/Card"
 import { Button } from "@/components/ui/Button"
 import { PageHeader } from "@/components/ui/PageHeader"
 
+interface SyncResult {
+  ok: boolean
+  fetched?: number
+  durationMs?: number
+  error?: string
+}
+
 export default function SettingsPage() {
   const [syncing, setSyncing] = useState(false)
-  const [syncResult, setSyncResult] = useState<any>(null)
+  const [syncResult, setSyncResult] = useState<SyncResult | null>(null)
 
   const handleSync = async () => {
     setSyncing(true)
@@ -68,7 +75,7 @@ export default function SettingsPage() {
                 {syncResult.ok ? (
                   <>
                     <CheckCircle2 className="w-5 h-5 shrink-0" />
-                    Successfully fetched and updated {syncResult.fetched} objects in {Math.round(syncResult.durationMs / 1000)}s.
+                    Successfully fetched and updated {syncResult.fetched} objects in {Math.round((syncResult.durationMs ?? 0) / 1000)}s.
                   </>
                 ) : (
                   <>

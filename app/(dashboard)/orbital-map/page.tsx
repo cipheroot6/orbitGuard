@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import dynamic from "next/dynamic"
 import RiskLegend from "@/components/visualization/RiskLegend"
+import type { RiskLevel } from "@/types"
 
 // Dynamically import Three.js scene so it only runs on the client
 const OrbitalScene = dynamic(
@@ -10,8 +11,28 @@ const OrbitalScene = dynamic(
   { ssr: false, loading: () => <div className="w-full h-full flex items-center justify-center bg-black/90 text-white">Loading Orbital Scene...</div> }
 )
 
+interface DebrisApiRow {
+  debris: {
+    noradId: number
+    tleLine1: string
+    tleLine2: string
+    periodMinutes: number | null
+  }
+  risk: {
+    riskLevel?: RiskLevel | null
+  } | null
+}
+
+interface SceneDebrisItem {
+  noradId: number
+  tleLine1: string
+  tleLine2: string
+  periodMinutes: number | null
+  riskLevel: RiskLevel
+}
+
 export default function OrbitalMapPage() {
-  const [debris, setDebris] = useState([])
+  const [debris, setDebris] = useState<SceneDebrisItem[]>([])
   const [selectedNoradId, setSelectedNoradId] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -19,10 +40,10 @@ export default function OrbitalMapPage() {
     async function loadData() {
       try {
         const res = await fetch("/api/debris?limit=5000")
-        const data = await res.json()
+        const data: DebrisApiRow[] = await res.json()
         
         // Transform for the 3D scene
-        const sceneData = data.map((d: any) => ({
+        const sceneData: SceneDebrisItem[] = data.map((d) => ({
           noradId: d.debris.noradId,
           tleLine1: d.debris.tleLine1,
           tleLine2: d.debris.tleLine2,

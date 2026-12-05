@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/db"
 import { debrisObjects, riskAssessments } from "@/lib/db/schema"
 import { computeRiskScore } from "@/lib/orbital/risk-engine"
-import { eq, sql, inArray } from "drizzle-orm"
+import { inArray } from "drizzle-orm"
+import type { RiskLevel } from "@/types"
 
 // POST /api/risk — recomputes risk scores for all debris in DB
 export async function POST(req: NextRequest) {
@@ -17,12 +18,13 @@ export async function POST(req: NextRequest) {
       rcsSize: d.rcsSize,
       objectType: d.objectType,
     })
-    const riskLevel = score >= 75 ? "CRITICAL" : score >= 50 ? "HIGH" : score >= 25 ? "MEDIUM" : "LOW"
+    const riskLevel: RiskLevel =
+      score >= 75 ? "CRITICAL" : score >= 50 ? "HIGH" : score >= 25 ? "MEDIUM" : "LOW"
 
     return {
       debrisId: d.id,
       riskScore: score,
-      riskLevel: riskLevel as any,
+      riskLevel,
       assessedAt: new Date(),
     }
   })

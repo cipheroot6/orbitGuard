@@ -19,7 +19,7 @@ export function getDb(): PostgresJsDatabase<typeof schema> {
 export const db = new Proxy({} as PostgresJsDatabase<typeof schema>, {
   get(_, prop) {
     const target = getDb()
-    const val = (target as any)[prop]
+    const val = (target as unknown as Record<string | symbol, unknown>)[prop]
     return typeof val === "function" ? val.bind(target) : val
   },
 })

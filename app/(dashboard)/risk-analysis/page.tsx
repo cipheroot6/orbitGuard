@@ -8,19 +8,43 @@ import { PageHeader } from "@/components/ui/PageHeader"
 import { RiskBadge } from "@/components/ui/RiskBadge"
 import Markdown from "react-markdown"
 
+interface ConjunctionItem {
+  id: string
+  severity: string
+  missDistanceKm: number
+  object1Name: string
+  object1NoradId: number
+  object2Name: string
+  object2NoradId: number
+  timeOfClosestApproach: string
+}
+
+interface TopRiskItem {
+  id: string
+  noradId: number
+  name: string
+  objectType: string | null
+  apogeeKm: number | null
+  perigeeKm: number | null
+  inclinationDeg: number | null
+  riskScore: number
+  riskLevel: string
+  collisionProbability: number | null
+  nearbyObjects: number | null
+}
+
 export default function RiskAnalysisPage() {
   const [running, setRunning] = useState(false)
   const [success, setSuccess] = useState(false)
   const [updatedStats, setUpdatedStats] = useState<{risk: number, conjunctions: number} | null>(null)
 
-  const [conjunctions, setConjunctions] = useState<any[]>([])
-  const [topRisks, setTopRisks] = useState<any[]>([])
-  const [selectedDebris, setSelectedDebris] = useState<any | null>(null)
+  const [conjunctions, setConjunctions] = useState<ConjunctionItem[]>([])
+  const [topRisks, setTopRisks] = useState<TopRiskItem[]>([])
+  const [selectedDebris, setSelectedDebris] = useState<TopRiskItem | null>(null)
   
   const [aiAnalyzing, setAiAnalyzing] = useState(false)
   const [aiResult, setAiResult] = useState<string | null>(null)
 
-  // Fetch initial data
   const fetchData = async () => {
     try {
       const [conjRes, riskRes] = await Promise.all([
@@ -29,9 +53,8 @@ export default function RiskAnalysisPage() {
       ])
       if (conjRes.ok) setConjunctions(await conjRes.json())
       if (riskRes.ok) {
-        const risks = await riskRes.json()
+        const risks: TopRiskItem[] = await riskRes.json()
         setTopRisks(risks)
-        // Auto-select the first target to make it obvious
         if (risks.length > 0) {
           setSelectedDebris(risks[0])
         }
@@ -42,7 +65,30 @@ export default function RiskAnalysisPage() {
   }
 
   useEffect(() => {
-    fetchData()
+    let active = true
+    async function loadInitial() {
+      try {
+        const [conjRes, riskRes] = await Promise.all([
+          fetch("/api/conjunctions"),
+          fetch("/api/risk/top")
+        ])
+        if (!active) return
+        if (conjRes.ok) setConjunctions(await conjRes.json())
+        if (riskRes.ok) {
+          const risks: TopRiskItem[] = await riskRes.json()
+          setTopRisks(risks)
+          if (risks.length > 0) {
+            setSelectedDebris(risks[0])
+          }
+        }
+      } catch (e) {
+        console.error(e)
+      }
+    }
+    void loadInitial()
+    return () => {
+      active = false
+    }
   }, [])
 
   const runRiskAssessment = async () => {
@@ -148,7 +194,7 @@ export default function RiskAnalysisPage() {
                 <p className="text-sm text-white/40 mt-1">No active conjunctions detected.</p>
               </div>
             ) : (
-              conjunctions.map((c: any) => (
+              conjunctions.map((c) => (
                 <div key={c.id} className="p-4 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition-colors">
                   <div className="flex justify-between items-start mb-3">
                     <RiskBadge level={c.severity} />
@@ -187,14 +233,14 @@ export default function RiskAnalysisPage() {
             <select 
               className="flex h-12 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all cursor-pointer"
               onChange={(e) => {
-                const target = topRisks.find(r => r.noradId.toString() === e.target.value)
+                const target = topRisks.find(r => r.noradId.toString() === e.target.value) ?? null
                 setSelectedDebris(target)
                 setAiResult(null)
               }}
               value={selectedDebris?.noradId || ""}
             >
               <option value="" disabled>Select target (Top 10 Riskiest)</option>
-              {topRisks.map((r: any) => (
+              {topRisks.map((r) => (
                 <option key={r.noradId} value={r.noradId}>
                   [{Math.round(r.riskScore)}] {r.name} (NORAD: {r.noradId})
                 </option>
@@ -225,7 +271,7 @@ export default function RiskAnalysisPage() {
             ) : (
               <div className="h-full flex flex-col items-center justify-center text-center opacity-30">
                 <Search className="w-10 h-10 mb-3" />
-                <p>Click "Generate Insight" to run Gemma3 analysis on the selected target.</p>
+                <p>Click &quot;Generate Insight&quot; to run Gemma3 analysis on the selected target.</p>
               </div>
             )}
           </div>

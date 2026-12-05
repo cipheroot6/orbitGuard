@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
         missDistanceKm: event.missDistanceKm,
         relativeSpeedKms: event.relativeSpeedKms,
         collisionProbability: event.collisionProbability,
-        severity: event.severity as any,
+        severity: event.severity,
         isResolved: false,
       }))
 
