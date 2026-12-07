@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { chatCompletion } from "@/lib/ollama/client"
-import { buildMissionSimulationPrompt } from "@/lib/ollama/prompts"
+import { generateMissionSimulation } from "@/lib/ai/analyzer"
 import { db } from "@/lib/db"
 import { missionSimulations } from "@/lib/db/schema"
 import { z } from "zod"
@@ -25,10 +24,12 @@ export async function POST(req: NextRequest) {
     const body = await req.json()
     const parsed = BodySchema.parse(body)
 
-    const prompt = buildMissionSimulationPrompt(parsed)
-    const aiInsights = await chatCompletion([{ role: "user", content: prompt }], {
-      maxTokens: 512,
-    })
+    const {
+      aiInsights,
+      estimatedDeltaVMs,
+      estimatedDurationDays,
+      estimatedRiskReductionPct,
+    } = generateMissionSimulation(parsed)
 
     const [simulation] = await db
       .insert(missionSimulations)
@@ -36,6 +37,9 @@ export async function POST(req: NextRequest) {
         name: parsed.name,
         missionType: parsed.missionType,
         targetNoradIds: parsed.targetObjects.map((t) => t.noradId),
+        estimatedDeltaVMs,
+        estimatedDurationDays,
+        estimatedRiskReductionPct,
         aiInsights,
         status: "simulated",
       })

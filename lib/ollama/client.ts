@@ -1,5 +1,7 @@
+import { OLLAMA_MODEL } from "@/lib/constants"
+
 const BASE_URL = process.env.OLLAMA_BASE_URL ?? "https://ollama.com"
-const MODEL = "gemma3:27b"
+const MODEL = process.env.OLLAMA_MODEL ?? OLLAMA_MODEL
 
 interface Message {
   role: "user" | "assistant" | "system"

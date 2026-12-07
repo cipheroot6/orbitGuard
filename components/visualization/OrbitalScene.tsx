@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect, useRef, useCallback } from "react"
+import { useEffect, useRef } from "react"
 import * as THREE from "three"
-import { propagateMany, generateOrbitTrace, parseTLE } from "@/lib/orbital/propagator"
+import { propagateSatWithVelocity, generateOrbitTrace, parseTLE } from "@/lib/orbital/propagator"
 import { EARTH_RADIUS_SCENE } from "@/lib/constants"
 import type { RiskLevel } from "@/types"
 
@@ -38,7 +38,9 @@ export default function OrbitalScene({
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const animFrameRef = useRef<number>(0)
   const orbitLineRef = useRef<THREE.Line | null>(null)
+  const pointsRef = useRef<THREE.Points | null>(null)
   const isDragging = useRef(false)
+  const dragStart = useRef({ x: 0, y: 0 })
   const prevMouse = useRef({ x: 0, y: 0 })
   const cameraAngle = useRef({ theta: 0, phi: Math.PI / 4 })
   const cameraRadius = useRef(3.5)
@@ -66,7 +68,7 @@ export default function OrbitalScene({
     // Renderer
     const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.setSize(mount.clientWidth, mount.clientHeight)
-    renderer.setPixelRatio(window.devicePixelRatio)
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     mount.appendChild(renderer.domElement)
     rendererRef.current = renderer
 
@@ -101,23 +103,36 @@ export default function OrbitalScene({
     scene.add(new THREE.Mesh(atmoGeo, atmoMat))
 
     // Lighting
-    scene.add(new THREE.AmbientLight(0x333355, 0.5))
-    const sun = new THREE.DirectionalLight(0xffffff, 1.2)
+    scene.add(new THREE.AmbientLight(0x88aacc, 0.9))
+    const sun = new THREE.DirectionalLight(0xffffff, 1.8)
     sun.position.set(5, 3, 5)
     scene.add(sun)
 
-    // Debris points
-    const positions = propagateMany(debris)
+    // Debris points + pre-parsed TLEs & velocity vectors for smooth 60fps motion
+    const now = new Date()
+    const satrecs = debris.map((obj) => {
+      try {
+        return parseTLE({ line1: obj.tleLine1, line2: obj.tleLine2 })
+      } catch {
+        return null
+      }
+    })
+
     const geo = new THREE.BufferGeometry()
     const posArray = new Float32Array(debris.length * 3)
+    const velArray = new Float32Array(debris.length * 3)
     const colorArray = new Float32Array(debris.length * 3)
 
     debris.forEach((obj, i) => {
-      const pos = positions.get(obj.noradId)
-      if (pos) {
-        posArray[i * 3] = pos.x
-        posArray[i * 3 + 1] = pos.y
-        posArray[i * 3 + 2] = pos.z
+      const satrec = satrecs[i]
+      const state = satrec ? propagateSatWithVelocity(satrec, now) : null
+      if (state) {
+        posArray[i * 3] = state.x
+        posArray[i * 3 + 1] = state.y
+        posArray[i * 3 + 2] = state.z
+        velArray[i * 3] = state.vx
+        velArray[i * 3 + 1] = state.vy
+        velArray[i * 3 + 2] = state.vz
       }
       const color = new THREE.Color(RISK_COLORS[obj.riskLevel])
       colorArray[i * 3] = color.r
@@ -129,7 +144,7 @@ export default function OrbitalScene({
     geo.setAttribute("color", new THREE.BufferAttribute(colorArray, 3))
 
     const pointsMat = new THREE.PointsMaterial({
-      size: 0.004,
+      size: 0.025,
       vertexColors: true,
       sizeAttenuation: true,
     })
@@ -137,12 +152,61 @@ export default function OrbitalScene({
     const points = new THREE.Points(geo, pointsMat)
     points.name = "debris-cloud"
     scene.add(points)
+    pointsRef.current = points
 
-    // Animation loop — rotates Earth slowly
-    const clock = new THREE.Clock()
+    // Animation loop — smooth per-frame velocity integration + rolling SGP4 correction
+    const timer = new THREE.Timer()
+    const SIM_TIME_SCALE = 60 // 1 real second = 1 orbital minute
+    const SGP4_REANCHOR_PER_FRAME = 100
+    let simTimeMs = now.getTime()
+    let propCursor = 0
+    let frameCount = 0
+
     function animate() {
       animFrameRef.current = requestAnimationFrame(animate)
+      timer.update()
+      const deltaSec = Math.min(timer.getDelta(), 0.1)
+      const simDeltaSec = deltaSec * SIM_TIME_SCALE
+      simTimeMs += simDeltaSec * 1000
       earth.rotation.y += 0.0002
+
+      if (debris.length > 0) {
+        const posAttr = geo.getAttribute("position") as THREE.BufferAttribute
+        const arr = posAttr.array as Float32Array
+
+        // Integrate all objects smoothly every frame
+        for (let i = 0; i < arr.length; i++) {
+          arr[i] += velArray[i] * simDeltaSec
+        }
+
+        // Re-anchor a small batch to exact SGP4 to prevent linear drift
+        const simDate = new Date(simTimeMs)
+        const batchSize = Math.min(SGP4_REANCHOR_PER_FRAME, debris.length)
+        for (let k = 0; k < batchSize; k++) {
+          const idx = (propCursor + k) % debris.length
+          const satrec = satrecs[idx]
+          if (!satrec) continue
+          const state = propagateSatWithVelocity(satrec, simDate)
+          if (state) {
+            const base = idx * 3
+            arr[base] = state.x
+            arr[base + 1] = state.y
+            arr[base + 2] = state.z
+            velArray[base] = state.vx
+            velArray[base + 1] = state.vy
+            velArray[base + 2] = state.vz
+          }
+        }
+
+        propCursor = (propCursor + batchSize) % debris.length
+        posAttr.needsUpdate = true
+
+        frameCount++
+        if (frameCount % 60 === 0) {
+          geo.computeBoundingSphere()
+        }
+      }
+
       renderer.render(scene, camera)
     }
     animate()
@@ -159,6 +223,7 @@ export default function OrbitalScene({
     return () => {
       cancelAnimationFrame(animFrameRef.current)
       window.removeEventListener("resize", onResize)
+      pointsRef.current = null
       renderer.dispose()
       if (mount.contains(renderer.domElement)) {
         mount.removeChild(renderer.domElement)
@@ -202,10 +267,37 @@ export default function OrbitalScene({
     orbitLineRef.current = line
   }, [selectedNoradId, debris])
 
-  // Mouse drag to orbit camera
+  // Mouse drag to orbit camera, click to select debris
   const onMouseDown = (e: React.MouseEvent) => {
     isDragging.current = true
+    dragStart.current = { x: e.clientX, y: e.clientY }
     prevMouse.current = { x: e.clientX, y: e.clientY }
+  }
+
+  const onMouseUp = (e: React.MouseEvent) => {
+    isDragging.current = false
+    const dist = Math.hypot(e.clientX - dragStart.current.x, e.clientY - dragStart.current.y)
+    if (dist > 5 || !mountRef.current || !cameraRef.current || !pointsRef.current) return
+
+    const rect = mountRef.current.getBoundingClientRect()
+    const pointer = new THREE.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1
+    )
+
+    const raycaster = new THREE.Raycaster()
+    raycaster.params.Points = { threshold: 0.035 }
+    raycaster.setFromCamera(pointer, cameraRef.current)
+
+    const hits = raycaster.intersectObject(pointsRef.current)
+    if (hits.length > 0 && hits[0].index !== undefined) {
+      const selected = debris[hits[0].index]
+      if (selected) {
+        onSelect(selected.noradId)
+        return
+      }
+    }
+    onSelect(null)
   }
 
   const onMouseMove = (e: React.MouseEvent) => {
@@ -247,7 +339,7 @@ export default function OrbitalScene({
       className="w-full h-full cursor-grab active:cursor-grabbing"
       onMouseDown={onMouseDown}
       onMouseMove={onMouseMove}
-      onMouseUp={() => (isDragging.current = false)}
+      onMouseUp={onMouseUp}
       onMouseLeave={() => (isDragging.current = false)}
       onWheel={onWheel}
     />

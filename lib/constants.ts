@@ -26,7 +26,7 @@ export const MISS_DISTANCE_THRESHOLDS = {
 export const SPACE_TRACK_BASE = "https://www.space-track.org"
 
 // Ollama Cloud model to use
-export const OLLAMA_MODEL = "gemma3:27b"
+export const OLLAMA_MODEL = "glm-5.3-flash:cloud"
 
 // How many debris objects to propagate per render frame (perf limit)
 export const MAX_PROPAGATE_PER_FRAME = 500

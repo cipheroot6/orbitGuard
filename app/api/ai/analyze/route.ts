@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { chatCompletion } from "@/lib/ollama/client"
-import { buildDebrisAnalysisPrompt } from "@/lib/ollama/prompts"
+import { generateDebrisAnalysis } from "@/lib/ai/analyzer"
 import { z } from "zod"
 
 const BodySchema = z.object({
@@ -21,8 +20,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json()
     const parsed = BodySchema.parse(body)
 
-    const prompt = buildDebrisAnalysisPrompt(parsed)
-    const analysis = await chatCompletion([{ role: "user", content: prompt }])
+    const analysis = generateDebrisAnalysis(parsed)
 
     return NextResponse.json({ analysis })
   } catch (err) {

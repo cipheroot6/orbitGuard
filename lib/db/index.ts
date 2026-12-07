@@ -1,22 +1,22 @@
-import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js"
-import postgres from "postgres"
+import { neon } from "@neondatabase/serverless"
+import { drizzle, type NeonHttpDatabase } from "drizzle-orm/neon-http"
 import * as schema from "./schema"
 
-let _db: PostgresJsDatabase<typeof schema> | null = null
+let _db: NeonHttpDatabase<typeof schema> | null = null
 
-export function getDb(): PostgresJsDatabase<typeof schema> {
+export function getDb(): NeonHttpDatabase<typeof schema> {
   if (!_db) {
     const connectionString = process.env.DATABASE_URL
     if (!connectionString) {
       throw new Error("DATABASE_URL is not set")
     }
-    const client = postgres(connectionString, { prepare: false, idle_timeout: 5 })
-    _db = drizzle(client, { schema })
+    const sql = neon(connectionString)
+    _db = drizzle(sql, { schema })
   }
   return _db
 }
 
-export const db = new Proxy({} as PostgresJsDatabase<typeof schema>, {
+export const db = new Proxy({} as NeonHttpDatabase<typeof schema>, {
   get(_, prop) {
     const target = getDb()
     const val = (target as unknown as Record<string | symbol, unknown>)[prop]

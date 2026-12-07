@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/db"
 import { debrisObjects, riskAssessments } from "@/lib/db/schema"
 import { computeRiskScore } from "@/lib/orbital/risk-engine"
+import { deriveApogeePerigeeKm } from "@/lib/orbital/propagator"
 import { inArray } from "drizzle-orm"
 import type { RiskLevel } from "@/types"
 
@@ -10,10 +11,17 @@ export async function POST(req: NextRequest) {
   const allDebris = await db.select().from(debrisObjects).limit(5000)
 
   const toInsert = allDebris.map((d) => {
+    const derived =
+      d.apogeeKm == null || d.perigeeKm == null
+        ? deriveApogeePerigeeKm({ line1: d.tleLine1, line2: d.tleLine2 })
+        : null
+    const apogeeKm = d.apogeeKm ?? derived?.apogeeKm ?? null
+    const perigeeKm = d.perigeeKm ?? derived?.perigeeKm ?? null
+
     const score = computeRiskScore({
       noradId: d.noradId,
-      apogeeKm: d.apogeeKm,
-      perigeeKm: d.perigeeKm,
+      apogeeKm,
+      perigeeKm,
       inclinationDeg: d.inclinationDeg,
       rcsSize: d.rcsSize,
       objectType: d.objectType,

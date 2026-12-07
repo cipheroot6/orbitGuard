@@ -11,7 +11,7 @@ OrbitGuard is a full-stack space situational awareness (SSA) platform built with
 - **3D Orbital Visualization (`/orbital-map`)** — Interactive Three.js globe (`OrbitalScene.tsx`) rendering Earth-centered inertial (ECI) orbital positions and risk-coded debris legends.
 - **SGP4 Propagation & Conjunction Screening** — Propagates TLE records via `satellite.js` (`lib/orbital/propagator.ts`) and screens catalog pairs over a 24-hour lookahead window for close approaches (`ALERT` ≤ 0.2 km, `WATCH` ≤ 1 km, `WARNING` ≤ 5 km).
 - **Composite Risk Engine (`/risk-analysis`)** — Scores tracked objects from `0–100` (`lib/orbital/risk-engine.ts`) based on orbital altitude regime (`LEO`, `MEO`, `GEO`, `HEO`), radar cross-section (`RCS_SIZE`), object type (`DEBRIS`, `ROCKET BODY`, `PAYLOAD`), and orbital inclination.
-- **AI Risk Briefings & Mission Simulator (`/missions`)** — Integrates Ollama (`gemma3:27b`) to generate technical debris risk assessments (`/api/ai/analyze`) and `CAPTURE` / `DEORBIT` / `NUDGE` mission simulations (`/api/ai/simulate`).
+- **AI Risk Briefings & Mission Simulator (`/missions`)** — Integrates Ollama (`glm-5.3-flash:cloud`) to generate technical debris risk assessments (`/api/ai/analyze`) and `CAPTURE` / `DEORBIT` / `NUDGE` mission simulations (`/api/ai/simulate`).
 - **Space-Track TLE Sync & Cron Pipeline** — Fetches active catalog records from Space-Track (`lib/space-track/client.ts`), batch-upserts into PostgreSQL (`debris_objects`), and logs sync telemetry (`sync_logs`).
 - **Ground Station Mapping (`/infrastructure`)** — Interactive Leaflet map (`GroundStationMap.tsx`) for ground infrastructure visibility alongside dashboard views (`/dashboard`, `/debris`, `/settings`).
 
@@ -25,8 +25,8 @@ OrbitGuard is a full-stack space situational awareness (SSA) platform built with
 | **Styling & UI** | Tailwind CSS v4, Lucide Icons |
 | **3D & Mapping** | Three.js, Leaflet, `react-leaflet` |
 | **Orbital Math** | `satellite.js` (SGP4/SDP4 TLE propagation) |
-| **Database** | PostgreSQL, Drizzle ORM, `postgres`, Supabase |
-| **AI** | Ollama Cloud (`gemma3:27b`), Zod validation |
+| **Database** | PostgreSQL, Drizzle ORM, Neon (`@neondatabase/serverless`) |
+| **AI** | Ollama Cloud (`glm-5.3-flash:cloud`), Zod validation |
 | **Testing & CI** | Vitest (parallel thread pool + V8 coverage), GitHub Actions |
 
 ---

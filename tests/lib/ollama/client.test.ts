@@ -33,7 +33,7 @@ describe("ollama client", () => {
     expect(init.method).toBe("POST")
     expect(init.headers.Authorization).toBe("Bearer test-ollama-key")
     const body = JSON.parse(init.body)
-    expect(body.model).toBe("gemma3:27b")
+    expect(body.model).toBe("glm-5.3-flash:cloud")
     expect(body.stream).toBe(false)
     expect(body.options).toEqual({ num_predict: 512, temperature: 0.2 })
   })

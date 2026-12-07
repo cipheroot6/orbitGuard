@@ -1,15 +1,10 @@
 import { NextRequest } from "next/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { mockChatCompletion, mockDb } = vi.hoisted(() => ({
-  mockChatCompletion: vi.fn(),
+const { mockDb } = vi.hoisted(() => ({
   mockDb: {
     insert: vi.fn(),
   },
-}))
-
-vi.mock("@/lib/ollama/client", () => ({
-  chatCompletion: mockChatCompletion,
 }))
 
 vi.mock("@/lib/db", () => ({
@@ -25,9 +20,7 @@ describe("AI API routes", () => {
   })
 
   describe("POST /api/ai/analyze", () => {
-    it("validates payload and returns AI analysis", async () => {
-      mockChatCompletion.mockResolvedValue("Debris is in congested LEO.")
-
+    it("validates payload and returns deterministic analysis", async () => {
       const req = new NextRequest("http://localhost/api/ai/analyze", {
         method: "POST",
         body: JSON.stringify({
@@ -48,8 +41,10 @@ describe("AI API routes", () => {
       const json = await res.json()
 
       expect(res.status).toBe(200)
-      expect(json).toEqual({ analysis: "Debris is in congested LEO." })
-      expect(mockChatCompletion).toHaveBeenCalledTimes(1)
+      expect(json.analysis).toContain("COSMOS DEB")
+      expect(json.analysis).toContain("NORAD 34454")
+      expect(json.analysis).toContain("CRITICAL")
+      expect(json.analysis).toContain("LEO")
     })
 
     it("returns 500 on invalid request body", async () => {
@@ -65,7 +60,6 @@ describe("AI API routes", () => {
 
   describe("POST /api/ai/simulate", () => {
     it("generates mission insights and stores simulation in DB", async () => {
-      mockChatCompletion.mockResolvedValue("Delta-v ~180 m/s.")
       const stored = { id: "sim-1", name: "Cleanup Alpha", status: "simulated" }
       const returning = vi.fn().mockResolvedValue([stored])
       const values = vi.fn().mockReturnValue({ returning })
@@ -93,11 +87,21 @@ describe("AI API routes", () => {
       const json = await res.json()
 
       expect(res.status).toBe(200)
-      expect(json).toEqual({
-        simulation: stored,
-        aiInsights: "Delta-v ~180 m/s.",
-      })
+      expect(json.simulation).toEqual(stored)
+      expect(json.aiInsights).toContain("ENVISAT")
+      expect(json.aiInsights).toContain("DEORBIT")
       expect(mockDb.insert).toHaveBeenCalledTimes(1)
+      expect(values).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Cleanup Alpha",
+          missionType: "DEORBIT",
+          targetNoradIds: [27386],
+          estimatedDeltaVMs: expect.any(Number),
+          estimatedDurationDays: expect.any(Number),
+          estimatedRiskReductionPct: expect.any(Number),
+          status: "simulated",
+        })
+      )
     })
   })
 })

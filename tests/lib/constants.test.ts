@@ -31,7 +31,7 @@ describe("constants", () => {
 
   it("exposes expected service and scheduling constants", () => {
     expect(SPACE_TRACK_BASE).toBe("https://www.space-track.org")
-    expect(OLLAMA_MODEL).toBe("gemma3:27b")
+    expect(OLLAMA_MODEL).toBe("glm-5.3-flash:cloud")
     expect(MAX_PROPAGATE_PER_FRAME).toBe(500)
     expect(TLE_SYNC_INTERVAL_HOURS).toBe(6)
   })
